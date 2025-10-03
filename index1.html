@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Game Access • User</title>
+<style>
+  body{font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;background:#0f1220;color:#e7e9ee;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}
+  .card{background:#151a2b;border:1px solid #232946;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.35);padding:28px;max-width:430px;width:92%}
+  h1{margin:0 0 12px;font-size:22px}
+  p{opacity:.8;margin:0 0 18px}
+  label{font-size:14px;opacity:.9}
+  input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #2a355a;background:#0f1428;color:#e7e9ee;outline:none}
+  input:focus{border-color:#6ca5ff;box-shadow:0 0 0 3px rgba(108,165,255,.2)}
+  button{margin-top:14px;width:100%;padding:12px 16px;border:0;border-radius:12px;background:#6ca5ff;color:#0a0d1a;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.6;cursor:not-allowed}
+  .muted{font-size:12px;opacity:.7;margin-top:10px}
+  .status{margin-top:14px;padding:10px 12px;border-radius:10px;background:#0d1326;border:1px solid #22305a;font-size:14px}
+  .ok{color:#9ff7b8} .bad{color:#ff9d9d} .warn{color:#ffe08a}
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;padding:18px;z-index:50}
+  .modal{max-width:520px;width:100%;background:#12172a;border:1px solid #22305a;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.6);overflow:hidden}
+  .modal header{padding:14px 16px;border-bottom:1px solid #22305a;display:flex;align-items:center;justify-content:space-between}
+  .modal h3{margin:0;font-size:18px}
+  .modal .content{padding:16px}
+  .modal .content p{margin:0 0 10px;opacity:.95;line-height:1.45}
+  .modal .hint{font-size:12px;opacity:.75;margin-top:8px}
+  .modal .actions{display:flex;gap:10px;padding:14px 16px;background:#0f1428;border-top:1px solid #22305a}
+  .btn{flex:1;padding:10px 12px;border-radius:10px;border:0;cursor:pointer;font-weight:700}
+  .btn-primary{background:#9ff7b8;color:#0b1210}
+  .btn-ghost{background:transparent;color:#e7e9ee;border:1px solid #2a355a}
+  .x{background:transparent;border:0;color:#e7e9ee;opacity:.7;font-size:18px;cursor:pointer}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Enter Your TASHAN WIN GAME UID</h1>
+    <p>Please verify your UID <b>Tashan win</b> Fill up your Game Uid tap request access</p>
+
+    <label for="uid">GAME UID (6 digits only)</label>
+    <!-- ⤵ ENFORCED 6-DIGIT ONLY -->
+    <input id="uid" placeholder="e.g. 123456" autocomplete="off"
+           inputmode="numeric" pattern="\d{6}" minlength="6" maxlength="6" title="Enter exactly 6 digits (0-9)" />
+    <button id="askBtn">Request Access</button>
+
+    <div id="status" class="status" style="display:none"></div>
+    <div class="muted">Note: Apki Uid Mare Link Se Hona Chaiye.</div>
+  </div>
+
+  <!-- Reject Modal -->
+  <div id="rejWrap" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rejTitle">
+    <div class="modal">
+      <header>
+        <h3 id="rejTitle">UID Rejected – Complete These Steps</h3>
+        <button class="x" id="rejClose" title="Close">✕</button>
+      </header>
+      <div class="content">
+        <p id="rejReason" style="display:none"></p>
+        <p>Pehele <b>Register</b> kijiye, phir <b>Deposit</b> karke same UID se wapas request bhejiye.</p>
+        <p><b>Link:</b> <span style="word-break:break-all">https://www.tswinff.com/#/register?invitationCode=264452595715</span></p>
+        <div class="hint">Tip: Register/Deposit ke baad “I deposited — Recheck” dabayein. Hum aapki request dobara submit kar denge.</div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost" id="rejResubmit">I deposited — Recheck</button>
+        <button class="btn btn-primary" id="rejOpen">Register & Deposit</button>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+  import { getDatabase, ref, get, set, onValue, runTransaction, update } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js";
+
+  // Firebase config
+  const firebaseConfig = {
+    apiKey: "AIzaSyAyHsZBlu7DKyBhOED_eUMBcot6AsMBXEg",
+    authDomain: "dmwingame.firebaseapp.com",
+    databaseURL: "https://dmwingame-default-rtdb.firebaseio.com",
+    projectId: "dmwingame",
+    storageBucket: "dmwingame.appspot.com",
+    messagingSenderId: "282577898870",
+    appId: "1:282577898870:android:629196547e4fb3f79e3e57"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db  = getDatabase(app);
+
+  const UI = {
+    uid: document.getElementById('uid'),
+    ask: document.getElementById('askBtn'),
+    status: document.getElementById('status'),
+    rejWrap: document.getElementById('rejWrap'),
+    rejOpen: document.getElementById('rejOpen'),
+    rejResubmit: document.getElementById('rejResubmit'),
+    rejClose: document.getElementById('rejClose'),
+    rejReason: document.getElementById('rejReason'),
+  };
+
+  const DEST_URL = "https://jahid9088.github.io/Chickenfunowner/";
+  const REG_URL  = "https://www.tswinff.com/#/register?invitationCode=264452595715";
+
+  function show(msg, cls=""){ UI.status.style.display='block'; UI.status.className='status '+cls; UI.status.textContent=msg; }
+
+  // ⤵ Clean only digits and cap at 6
+  function cleanUID(x){ return (x||"").replace(/\D/g,"").slice(0,6); }
+
+  // Live enforce digits-only & 6 length while typing
+  UI.uid.addEventListener('input', ()=>{
+    const cleaned = cleanUID(UI.uid.value);
+    if (UI.uid.value !== cleaned) UI.uid.value = cleaned;
+  });
+
+  function openRejectDialog(reason){
+    if (reason){ UI.rejReason.textContent = "Reason: " + reason; UI.rejReason.style.display='block'; }
+    else{ UI.rejReason.style.display='none'; UI.rejReason.textContent = ""; }
+    UI.rejWrap.style.display='flex';
+  }
+  function closeRejectDialog(){ UI.rejWrap.style.display='none'; }
+
+  UI.rejOpen.onclick = ()=> window.open(REG_URL, "_blank", "noopener");
+  UI.rejClose.onclick = closeRejectDialog;
+  UI.rejWrap.addEventListener('click', (e)=>{ if(e.target===UI.rejWrap) closeRejectDialog(); });
+
+  UI.rejResubmit.onclick = async ()=>{
+    const uid = cleanUID(UI.uid.value || localStorage.getItem("last_uid") || "");
+    if (uid.length !== 6){ show("Enter exactly 6 digits.", "bad"); return; }
+    try{
+      const now = Date.now();
+      await update(ref(db, `requests/${uid}`), { status: "pending", updatedAt: now });
+      await runTransaction(ref(db, "stats/totalRequests"), (v)=>(v||0)+1);
+      show("Recheck sent. Please wait for admin.", "warn");
+      closeRejectDialog();
+    } catch(e){
+      console.error(e);
+      show("Error while resubmitting. Try again.", "bad");
+    }
+  };
+
+  const saved = localStorage.getItem("last_uid") || "";
+  if (saved) UI.uid.value = cleanUID(saved);
+
+  UI.ask.onclick = async () => {
+    const uid = cleanUID(UI.uid.value);
+    if (uid.length !== 6){ show("Enter exactly 6 digits (0–9).", "bad"); return; }
+
+    UI.ask.disabled = true;
+    try {
+      const reqRef = ref(db, `requests/${uid}`);
+      const snap = await get(reqRef);
+      const now = Date.now();
+
+      await set(reqRef, {
+        uid,
+        status: "pending",
+        createdAt: snap.exists() && snap.val()?.createdAt ? snap.val().createdAt : now,
+        updatedAt: now,
+        decide: { by: null, at: null, reason: null },
+        consume: { token: null, used: false, usedAt: null }
+      });
+
+      await runTransaction(ref(db, "stats/totalRequests"), (v) => (v||0)+1);
+
+      localStorage.setItem("last_uid", uid);
+      show("Request sent to admin. Please wait…", "warn");
+      watchAcceptance(uid);
+    } catch (e){
+      console.error(e);
+      show("Network/DB error. Try again.", "bad");
+      UI.ask.disabled = false;
+    }
+  };
+
+  async function watchAcceptance(uid){
+    const reqRef = ref(db, `requests/${uid}`);
+    onValue(reqRef, async (snap) => {
+      const data = snap.val();
+      if (!data){ show("No request found. Please send again.", "bad"); UI.ask.disabled=false; return; }
+
+      if (data.status === "pending"){
+        show("Pending… Admin action ka wait kar rahe hain.", "warn");
+      }
+
+      if (data.status === "rejected"){
+        show("Rejected by Admin. Steps follow karein (FUN OWNER).", "bad");
+        UI.ask.disabled = false;
+        openRejectDialog(data.decide?.reason || "");
+      }
+
+      if (data.status === "accepted"){
+        try{
+          const consumeRef = ref(db, `requests/${uid}/consume`);
+          const consumed = await runTransaction(consumeRef, (c)=>{
+            c = c || {};
+            if (c.used) return c;
+            return { token: c.token || null, used: true, usedAt: Date.now() };
+          });
+
+          const usedNow = consumed.committed && consumed.snapshot.val()?.used;
+          if (usedNow){
+            show("Accepted! Opening now…", "ok");
+            setTimeout(()=>{ window.location.href = DEST_URL; }, 600);
+          } else {
+            show("Your 1-time access is already used. Please request again.", "bad");
+            UI.ask.disabled = false;
+          }
+        } catch(err){
+          console.error(err);
+          show("Error consuming access. Try again.", "bad");
+          UI.ask.disabled = false;
+        }
+      }
+    });
+  }
+
+  if (UI.uid.value) watchAcceptance(cleanUID(UI.uid.value));
+</script>
+</body>
+</html>
